@@ -88,11 +88,13 @@ jobs:
           fi
 
       - uses: actions/configure-pages@v5
-        if: steps.check.outputs.skip != 'true'
+        if: always()
       - uses: actions/upload-pages-artifact@v3
-        if: steps.check.outputs.skip != 'true'
+        if: always()
         with:
           path: docs
+      # Publishing also runs on skipped runs, so a page that failed to publish
+      # earlier is fixed by the next attempt.
       - id: deploy
-        if: steps.check.outputs.skip != 'true'
+        if: always()
         uses: actions/deploy-pages@v4
