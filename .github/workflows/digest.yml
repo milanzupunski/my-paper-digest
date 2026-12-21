@@ -87,14 +87,29 @@ jobs:
             done
           fi
 
+      - name: Check whether the live page is up to date
+        id: live
+        if: always()
+        run: |
+          owner="${GITHUB_REPOSITORY%%/*}"; repo="${GITHUB_REPOSITORY#*/}"
+          if [ "$repo" = "${owner,,}.github.io" ]; then url="https://${owner,,}.github.io/runs.json"
+          else url="https://${owner,,}.github.io/$repo/runs.json"; fi
+          want=$(python3 -c "import json; print(json.load(open('docs/runs.json'))[0]['file'])" 2>/dev/null || echo none)
+          have=$(curl -fsSL "$url" 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)[0]['file'])" 2>/dev/null || echo unknown)
+          echo "live: $have, repository: $want"
+          if [ "${{ steps.check.outputs.skip }}" = "true" ] && [ "$want" = "$have" ]; then
+            echo "The live page is up to date; nothing to publish."
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/configure-pages@v5
-        if: always()
+        if: always() && steps.live.outputs.current != 'true'
       - uses: actions/upload-pages-artifact@v3
-        if: always()
+        if: always() && steps.live.outputs.current != 'true'
         with:
           path: docs
-      # Publishing also runs on skipped runs, so a page that failed to publish
-      # earlier is fixed by the next attempt.
+      # Skipped runs publish only if the live page is out of date, so a page that
+      # failed to publish earlier is fixed by the next attempt.
       - id: deploy
-        if: always()
+        if: always() && steps.live.outputs.current != 'true'
         uses: actions/deploy-pages@v4
